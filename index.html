@@ -2012,7 +2012,7 @@ window.PTO = (() => {
     const k = openKey, e = S.days[k], name = e && e.n;
     if (a === 'close') { closeSheet(); return; }
     if (a === 'full')            put(k, { t: 'pto', full: true });
-    else if (a === 'half')       put(k, { t: 'pto', h: halfH(parse(k)) });
+    else if (a === 'half')       put(k, { t: 'pto', h: halfH(parse(k)), off: true });
     else if (a === 'clear')      clear(k);
     else if (a === 'addhol')     put(k, { t: 'hol', n: 'Company holiday' });
     else if (a === 'holoff')     put(k, { t: 'holoff', n: name });
@@ -2022,10 +2022,10 @@ window.PTO = (() => {
     else if (a === 'custom') {
       const v = parseFloat(document.getElementById('p-customH').value);
       if (isNaN(v) || v < 0) return;
-      const off = e && e.off ? { off: true } : {};   // a day off stays a day off when its hours change
-      if (e && e.t === 'shut') put(k, Object.assign({ t: 'shut', h: r2(v), n: name }, off));
+      // custom hours are a whole day off charged those hours (an unpaid shutdown when 0)
+      if (e && e.t === 'shut') put(k, v > 0 ? { t: 'shut', h: r2(v), off: true, n: name } : { t: 'shut', h: 0, n: name });
       else if (v === 0) clear(k);
-      else put(k, Object.assign({ t: 'pto', h: r2(v) }, off));
+      else put(k, { t: 'pto', h: r2(v), off: true });
     }
     if (name && S.days[k] && S.days[k].t !== 'none' && !S.days[k].n) S.days[k].n = name;
     openKey = null; changed();
@@ -2121,8 +2121,8 @@ window.PTO = (() => {
   window.addEventListener('resize', fitSheet);
 
   // ── API FOR THE TIMECARD ──
-  // mode: 'hol' paid holiday · 'pto' full-day PTO (incl. shutdown covered by PTO) · 'off' unpaid shutdown
-  //       'partial' part-day PTO (hours = credit) · 'none' ordinary working day (working = holiday marked as worked)
+  // mode: 'hol' paid holiday · 'pto' a day off on PTO, full or fewer hours (incl. shutdown covered by PTO)
+  //       'off' unpaid shutdown · 'none' ordinary working day (working = holiday marked as worked)
   function getMode(k) {
     const e = S.days[k], d = parse(k), name = (e && e.n) || '';
     if (!e) return { mode: 'none', hours: 0, name, working: false };
@@ -2130,9 +2130,9 @@ window.PTO = (() => {
     if (e.t === 'holoff') return { mode: 'none', hours: 0, name, working: true };
     const h = entryHours(e, d);
     if (e.t === 'shut' && h === 0) return { mode: 'off', hours: 0, name, working: false };
-    if (e.off && h > 0)            return { mode: 'pto', hours: h, name, working: false };   // whole day off on fewer PTO hours
-    if (h >= fullH(d) - 0.001)     return { mode: 'pto', hours: h, name, working: false };
-    return { mode: h > 0 ? 'partial' : 'none', hours: h, name, working: false };
+    // any PTO on the calendar is the whole day off, charged its hours (a half day or custom hours just charge fewer)
+    if (h > 0)                     return { mode: 'pto', hours: h, name, working: false };
+    return { mode: 'none', hours: 0, name, working: false };
   }
   // The timecard's [HOL]/[PTO] buttons write here, so the planner stays the source of truth.
   // Turning a button off restores the day's built-in nature (a seeded holiday becomes "working", a shutdown becomes unpaid).

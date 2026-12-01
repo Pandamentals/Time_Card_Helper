@@ -115,13 +115,13 @@ const t = suite('Timecard rules');
   t.ok('no page errors (PTO hours box)', a.errors.length === 0, a.errors.join('|'));
   await a.ctx.close();
 
-  // planner-driven: part-day PTO credit
+  // planner-driven: part-day PTO from the calendar is a day off charged those hours
   a = await open({ '2026-11-03': { t: 'pto', h: 4, u: 9 } });
   s = await totals(a.page);
-  t.ok('part-day PTO (4h on Tue): credited on top of worked time', (await pill(a.page, 1)).includes('+4.00 PTO') && s.total === '44.00H', JSON.stringify(s));
-  await setTime(a.page, 'out-1', '13:15');
-  s = await totals(a.page);
-  t.ok('part-day PTO: working 4.25H + 4.00H credit is a full day', s.total === '40.00H' && s.diff === 'ON TARGET', JSON.stringify(s));
+  t.ok('calendar 4h PTO on Tue: [PTO] is on for that day', await a.page.evaluate(() => document.querySelector('.pto-btn[data-day="1"]').classList.contains('active')));
+  t.ok('calendar 4h PTO on Tue: credits 4.00H, no worked time added', await pill(a.page, 1) === '4.00H' && await a.page.inputValue('#pto-h-1') === '4.00' && s.total === '35.75H', JSON.stringify(s));
+  t.ok('calendar 4h PTO on Tue: banner shows the 4.00H credit', /TUESDAY PTO ACTIVE — 4\.00H CREDITED/.test(await text(a.page, '#holiday-banner')));
+  t.ok('no page errors (calendar part-day PTO)', a.errors.length === 0, a.errors.join('|'));
   await a.ctx.close();
 
   // planner-driven: company shutdown week (Dec 28 - Jan 1), then one shutdown day left unpaid

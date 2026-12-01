@@ -49,6 +49,7 @@ const t = suite('Planner logic');
   await a.page.click('button.p-day[data-k="2026-12-08"]'); await a.page.click('[data-act="half"]');
   await a.page.click('button.p-day[data-k="2026-12-09"]'); await a.page.fill('#p-customH', '2.1'); await a.page.click('[data-act="custom"]');
   t.ok('tapping Half day stores 4.25 / 4.00, custom stores 2.10 as typed', await a.page.evaluate(() => { const d = JSON.parse(localStorage.getItem('pto-planner-v1')).days; return d['2026-12-08'].h === 4.25 && d['2026-11-23'].h === 4 && d['2026-12-09'].h === 2.1; }));
+  t.ok('half day and custom hours are stored as a day off', await a.page.evaluate(() => { const d = JSON.parse(localStorage.getItem('pto-planner-v1')).days; return d['2026-12-08'].off === true && d['2026-12-09'].off === true; }));
   t.ok('no page errors (half / custom)', a.errors.length === 0, a.errors.join('|'));
   await a.ctx.close();
 
